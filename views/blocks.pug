@@ -1,0 +1,14 @@
+extends layout
+
+block content
+  .container-fluid
+    h1 Block Explorer
+    .row
+      .col-md-5
+        .well
+          h3 Chain Headers
+          ul#block-list.list-group
+      .col-md-7
+        .well
+          h3 Selected Block
+          pre#block-detail Select a block to inspect transactions and Merkle root.

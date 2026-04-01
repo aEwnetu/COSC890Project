@@ -1,0 +1,300 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{url}
+\usepackage{hyperref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black,
+  citecolor=black,
+  urlcolor=blue
+}
+
+\title{UAV Audit Chain: Deterministic Canonicalization, PoW Consensus,\
+Security Analysis, and Performance Evaluation}
+
+\author{\IEEEauthorblockN{COSC890 Project Team}
+\IEEEauthorblockA{Department of Computer Science\\
+COSC890 Graduate Project\\
+Date: March 25, 2026}}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This paper presents the implementation of a blockchain-based audit ledger for municipal UAV flight records. The system ingests Bloomington open-data feeds in CSV, JSON, and XML formats, canonicalizes records into a deterministic transaction schema, signs each transaction using ECDSA over secp256k1, and commits transactions into proof-of-work (PoW) blocks with Merkle roots for efficient inclusion proofs. The implementation extends a visual blockchain baseline into a reproducible data pipeline and verification platform exposed through REST APIs and a browser UI. We report four core outcomes: a deterministic data model and canonicalization pipeline, a practical consensus and fork-resolution design, a threat-oriented security analysis (tampering, replay, and key compromise), and empirical performance metrics for block time versus difficulty and chain build time. Local measurements show rapid growth in mining cost as difficulty increases and identify practical operating points for educational and civic-audit workloads.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Blockchain, proof of work, canonicalization, UAV audit log, Merkle proof, digital signature, fork resolution, integrity verification.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Municipal UAV operations generate records that should remain auditable for policy compliance, internal accountability, and public transparency. In practice, these records are published in heterogeneous formats and may evolve over time through ETL updates and schema drift. Direct hashing of source records is therefore brittle and undermines reproducibility.
+
+The UAV Audit Chain addresses this by transforming each source record into a deterministic canonical transaction before signing and block inclusion. Transactions are grouped into PoW-mined blocks, each with a Merkle commitment, to enable both full-chain validation and compact proof-of-inclusion checks.
+
+The implementation goals are:
+\begin{enumerate}
+\item Deterministic ingestion across multiple source formats.
+\item Cryptographic authenticity and integrity checks per transaction.
+\item Verifiable block chaining with PoW and Merkle commitments.
+\item Multi-node fork simulation with deterministic conflict resolution.
+\item Quantitative performance characterization for difficulty tuning.
+\end{enumerate}
+
+\section{System Overview}
+The platform is implemented in Node.js and organized into ingestion, cryptography, chain construction, and service layers.
+
+\subsection{Pipeline}
+The end-to-end process is:
+\begin{enumerate}
+\item Retrieve raw dataset from Bloomington open-data endpoint (CSV, JSON, or XML).
+\item Persist a timestamped raw snapshot under data/raw.
+\item Normalize records into canonical transactions.
+\item Compute deterministic transaction hashes from canonical JSON.
+\item Sign transaction hashes with issuer private key.
+\item Mine blocks and persist ledger to data/chain/ledger.json.
+\item Serve verification workflows via API/UI endpoints.
+\end{enumerate}
+
+\subsection{Core Components}
+Major implementation units include:
+\begin{itemize}
+\item Ingestion and parsing: scripts/ingest.js
+\item Canonicalization and hashing: src/tx/normalize.js
+\item Key management and signatures: src/crypto/keys.js, src/crypto/signing.js
+\item Block, Merkle, and chain logic: src/chain/block.js, src/chain/merkle.js, src/chain/blockchain.js
+\item Ledger generation: scripts/build-chain.js
+\item Multi-node simulation: src/p2p/node.js, scripts/simulate-fork.js
+\end{itemize}
+
+\section{Data Model and Canonicalization}
+
+\subsection{Canonical Transaction Schema}
+Each ingested record is transformed into a canonical transaction with fields:
+flight\_id, timestamp, department, drone\_make\_model, faa\_drone\_reg,
+pilot\_certificate, location\_area\_surveyed, street\_address\_area\_surveyed,
+authorized\_use, source\_url, snapshot\_hash, canonicalTxJson, and txHash.
+
+The first eleven fields represent semantic payload. The deterministic serialization and digest are:
+\begin{equation}
+\mathrm{txHash} = \mathrm{SHA256}(\mathrm{canonicalTxJson})
+\end{equation}
+
+\subsection{Canonicalization Rules}
+To ensure deterministic replayability, the implementation enforces:
+\begin{enumerate}
+\item Lexicographic key ordering at every object level.
+\item String normalization by trimming and collapsing repeated internal whitespace.
+\item Timestamp normalization to UTC ISO-8601 when parseable.
+\item Null and undefined normalization to empty strings.
+\item Stable JSON serialization after recursive object sorting.
+\end{enumerate}
+
+These rules eliminate semantically equivalent but byte-wise distinct encodings that would otherwise alter transaction hashes.
+
+\subsection{Cross-Format Field Resolution}
+Source feeds may encode equivalent fields under alternate names (for example, make\_model, drone\_model, or drone\_type). The normalizer maintains candidate-key lists per canonical field and performs both direct and normalized-key matching (lowercased, non-alphanumeric stripped). This supports schema drift while preserving a single canonical output model.
+
+\subsection{Deterministic Fallback Identifier}
+When a source identifier is missing, the implementation derives a stable fallback flight identifier from snapshot hash prefix and row index:
+\begin{equation}
+\mathrm{flight\_id}_{\mathrm{derived}} = \mathrm{prefix}(\mathrm{snapshot\_hash}) \Vert \mathrm{row\_index}
+\end{equation}
+where row index is zero-padded. This preserves uniqueness within each snapshot.
+
+\subsection{Reproducibility}
+For fixed input snapshot and fixed canonicalization logic:
+\begin{enumerate}
+\item canonicalTxJson is deterministic,
+\item txHash is deterministic, and
+\item signature verification is reproducible offline.
+\end{enumerate}
+
+The snapshot hash acts as provenance binding between raw and normalized data.
+
+\section{Consensus Choice and Threat Model}
+
+\subsection{Consensus Selection}
+The system uses PoW with a leading-zero hexadecimal target. A block is accepted if:
+\begin{equation}
+\mathrm{blockHash} = \mathrm{SHA256}(\mathrm{header}) \;\wedge\; \mathrm{prefix}_d(\mathrm{blockHash})=0^d
+\end{equation}
+where $d$ is integer difficulty.
+
+This choice was made for transparency and educational interpretability: every node can independently recompute the header hash and verify objective work.
+
+\subsection{Work Metric and Fork Rule}
+Per-block work is approximated as:
+\begin{equation}
+W(b)=16^{\mathrm{difficulty}(b)}
+\end{equation}
+and cumulative chain work as:
+\begin{equation}
+W(C)=\sum_{b\in C}W(b)
+\end{equation}
+
+Fork resolution chooses the valid candidate with maximal cumulative work; equal-work candidates use chain length as tie-breaker.
+
+\subsection{Threat Model}
+Adversary capabilities considered in this implementation:
+\begin{enumerate}
+\item Storage tampering: modify ledger files at rest.
+\item Transit tampering: alter blocks or transactions exchanged by peers.
+\item Replay: submit previously valid records in new ingestion/build cycles.
+\item Key compromise: obtain one role key (CityIssuer or Auditor).
+\end{enumerate}
+
+Out-of-scope assumptions include trusted hardware, internet-scale Byzantine consensus simulation, and economic miner-incentive modeling.
+
+\section{Security Analysis}
+
+\subsection{Tampering}
+The chain validator enforces layered integrity:
+\begin{enumerate}
+\item Recompute SHA-256(canonicalTxJson) and compare to txHash.
+\item Parse and recanonicalize transaction payload, then compare byte-level canonical string.
+\item Ensure materialized transaction fields equal parsed canonical fields.
+\item Verify ECDSA signature over txHash with issuer public key.
+\item Recompute block header hash and compare blockHash.
+\item Validate prevHash linkage.
+\item Recompute Merkle root from transaction hashes.
+\item Validate PoW target against block difficulty.
+\end{enumerate}
+
+Consequently, tampering with payload, linkage, Merkle commitment, or nonce invalidates the chain unless an attacker can both re-sign forged transactions and remine affected descendants.
+
+\subsection{Replay}
+The baseline implementation binds transactions to source\_url and snapshot\_hash in canonical payload, but validation logic is cryptographic rather than semantic. Therefore, duplicate semantic events can still be accepted if validly signed.
+
+Recommended hardening:
+\begin{enumerate}
+\item Enforce uniqueness index on (flight\_id, snapshot\_hash) or txHash.
+\item Reject duplicates during ingestion or pre-mining admission.
+\item Include batch sequence or monotonic ingest metadata in canonical payload.
+\end{enumerate}
+
+\subsection{Key Compromise}
+If CityIssuer private key is compromised, adversaries can create signatures that pass current verification. If Auditor key is compromised, impact is mostly limited to local simulation events.
+
+Recommended controls:
+\begin{enumerate}
+\item Key rotation with explicit key identifiers (kid) and validity intervals.
+\item Revocation checks integrated into transaction validation.
+\item Separation of duties and reduced private-key exposure.
+\item Optional HSM-backed signing and policy-based multi-signature controls.
+\end{enumerate}
+
+\subsection{Residual Risk}
+Residual concerns include trust concentration in a single issuer, weak identity/authentication on local peer endpoints, and PoW inefficiency for permissioned municipal settings.
+
+\section{Performance Metrics}
+
+\subsection{Methodology}
+Measurements were collected on March 25, 2026 by executing local Node.js benchmarks on production code paths:
+\begin{itemize}
+\item mineBlock() for block timing,
+\item Blockchain.appendTransactions() for chain build timing.
+\end{itemize}
+
+Configuration for chain build tests:
+\begin{itemize}
+\item 77 signed transactions from transactions\_latest.json,
+\item block size of 25,
+\item resulting ledger length of 5 blocks including genesis.
+\end{itemize}
+
+PoW timing protocol:
+\begin{enumerate}
+\item Single-transaction candidate block.
+\item 30 trials per difficulty for $d\in\{1,2,3,4\}$.
+\item Mean and standard deviation reported in milliseconds.
+\end{enumerate}
+
+\subsection{Block Time Versus Difficulty}
+\begin{table}[htbp]
+\caption{PoW Block Timing}
+\label{tab:blocktime}
+\centering
+\begin{tabular}{cccc}
+\toprule
+Difficulty & Trials & Avg. Time (ms) & Std. Dev. (ms) \\
+\midrule
+1 & 30 & 0.07 & 0.21 \\
+2 & 30 & 0.46 & 0.38 \\
+3 & 30 & 2.24 & 4.11 \\
+4 & 30 & 77.15 & 64.99 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+An additional quick sample at difficulty 5 (5 trials) produced approximately 1806.08 ms average block time, illustrating steep nonlinear growth.
+
+\subsection{Chain Build Time}
+\begin{table}[htbp]
+\caption{Chain Build Time by Difficulty}
+\label{tab:chainbuild}
+\centering
+\begin{tabular}{cccc}
+\toprule
+Difficulty & Transactions & Blocks & Total Time (ms) \\
+\midrule
+2 & 77 & 5 & 1.56 \\
+3 & 77 & 5 & 6.59 \\
+4 & 77 & 5 & 762.93 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The practical operating window for this workload is difficulty 2--3. Difficulty 4+ rapidly increases end-to-end build latency for iterative development and demonstration.
+
+\subsection{Interpretation}
+PoW success is a Bernoulli process over nonce trials. As target strictness increases, expected search length and variance increase sharply, matching the measured timing spread at higher difficulty.
+
+\section{Validation Evidence}
+Automated tests executed with Node test runner validate:
+\begin{enumerate}
+\item successful validation of mined and signed blocks,
+\item failure detection after payload tampering,
+\item positive and negative Merkle proof verification cases.
+\end{enumerate}
+
+Recommended additional tests include duplicate replay rejection (after uniqueness enforcement), key revocation behavior, and adversarial mixed-difficulty fork scenarios.
+
+\section{Limitations and Future Work}
+Current limitations:
+\begin{enumerate}
+\item Replay prevention policy is not strictly enforced yet.
+\item Key lifecycle metadata is not fully embedded in validation flow.
+\item Internal peer APIs are designed for trusted local simulation.
+\item PoW is computationally inefficient for permissioned deployment contexts.
+\end{enumerate}
+
+Future enhancements:
+\begin{enumerate}
+\item Add anti-replay index and mandatory uniqueness constraints.
+\item Introduce kid and key-validity windows in signed envelopes.
+\item Apply authenticated peer transport (for example, mTLS).
+\item Evaluate permissioned consensus alternatives while preserving canonicalization and Merkle-proof architecture.
+\end{enumerate}
+
+\section{Conclusion}
+This implementation demonstrates that deterministic canonicalization, digital signatures, Merkle commitments, and PoW-linked blocks can provide auditable integrity for heterogeneous civic UAV datasets. The system achieves deterministic cross-format normalization, transaction authenticity checks, and objective chain verification with fork convergence by cumulative work. Measured performance confirms expected PoW scaling behavior and motivates low-to-moderate difficulty settings for practical use, with future migration to permissioned consensus as a natural path for operational deployments.
+
+\begin{thebibliography}{00}
+\bibitem{nakamoto} S. Nakamoto, ``Bitcoin: A Peer-to-Peer Electronic Cash System,'' 2008.
+\bibitem{fips180} NIST, ``Secure Hash Standard (SHS),'' FIPS PUB 180-4, Aug. 2015.
+\bibitem{fips186} NIST, ``Digital Signature Standard (DSS),'' FIPS PUB 186-5, Feb. 2023.
+\bibitem{merkle} I. Grigg, ``Merkle Trees and Cryptographic Data Structures,'' Technical Notes, 2015.
+\bibitem{codebase} UAV Audit Chain Project Codebase, files in src and scripts directories, accessed Mar. 25, 2026.
+\end{thebibliography}
+
+\end{document}

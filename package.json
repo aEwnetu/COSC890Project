@@ -1,0 +1,50 @@
+{
+  "name": "blockchain-demo",
+  "description": "A web-based demonstration of blockchain concepts.",
+  "author": {
+    "name": "Anders Brownworth"
+  },
+  "version": "0.0.1",
+  "keywords": [
+    "blockchain",
+    "demo",
+    "bitcoin"
+  ],
+  "scripts": {
+    "start": "node ./bin/www",
+    "test": "node --test",
+    "ingest:csv": "node ./scripts/ingest.js --format csv",
+    "ingest:json": "node ./scripts/ingest.js --format json",
+    "ingest:xml": "node ./scripts/ingest.js --format xml",
+    "build:chain": "node ./scripts/build-chain.js",
+    "dev:node": "node ./scripts/dev-node.js",
+    "simulate:fork": "node ./scripts/simulate-fork.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anders94/blockchain-demo.git"
+  },
+  "bugs": {
+    "url": "https://github.com/anders94/blockchain-demo/issues"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "async": "^3.2.3",
+    "body-parser": "^1.19.0",
+    "cookie-parser": "^1.4.4",
+    "csv-parse": "^5.6.0",
+    "express": "^4.17.1",
+    "i18n": "^0.14.2",
+    "morgan": "^1.10.0",
+    "pug": "^3.0.1",
+    "serve-favicon": "^2.5.0",
+    "xml2js": "^0.6.2"
+  },
+  "homepage": "https://github.com/anders94/blockchain-demo#readme",
+  "maintainers": [
+    {
+      "name": "anders",
+      "email": "anders-git@evantide.com"
+    }
+  ]
+}

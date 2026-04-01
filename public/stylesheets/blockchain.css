@@ -1,0 +1,69 @@
+html {
+  position: relative;
+  min-height: 100%;
+  height: 100%;
+}
+
+body {
+  font: 14px "Lucida Grande", Helvetica, Arial, sans-serif;
+  height: 100%;
+}
+
+body > .container {
+  padding: 60px 15px 0;
+}
+
+.container .text-muted {
+  margin: 20px 0;
+}
+
+body > .container-fluid {
+  padding: 60px 15px 0;
+}
+
+.container-fluid .text-muted {
+  margin: 20px 0;
+}
+
+input {
+  font-family: monospace;
+}
+
+.well-success {
+  background: rgb(223, 240, 216);
+}
+
+.well-error {
+  background: rgb(250, 220, 220);
+}
+
+.github-ribbon {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 0;
+  z-index: 20000;
+}
+
+.audit-hero {
+  background: linear-gradient(135deg, #f7fbff 0%, #d9edf7 100%);
+}
+
+.stat-value {
+  font-size: 36px;
+  font-weight: bold;
+  margin: 0;
+}
+
+#block-list {
+  max-height: 520px;
+  overflow-y: auto;
+}
+
+#block-detail,
+#verify-result {
+  max-height: 520px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

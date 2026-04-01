@@ -1,0 +1,25 @@
+extends layout
+
+block content
+  .container
+    .jumbotron.audit-hero
+      h1 City UAV Audit Chain
+      p Build reproducible, signed, and verifiable blockchain records from Bloomington UAV flight logs.
+      p
+        a.btn.btn-primary.btn-lg(href='/dataset') Open Dataset Explorer
+        | 
+        a.btn.btn-default.btn-lg(href='/verify') Verify a Flight Proof
+
+    .row
+      .col-md-4
+        .well
+          h3 Blocks
+          p.stat-value= blockCount
+      .col-md-4
+        .well
+          h3 Transactions
+          p.stat-value= txCount
+      .col-md-4
+        .well
+          h3 Verification API
+          p Use /api/verify with txHash + Merkle proof bundle.

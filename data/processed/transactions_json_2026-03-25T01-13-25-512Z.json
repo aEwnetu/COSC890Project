@@ -1,0 +1,11 @@
+{
+  "metadata": {
+    "sourceUrl": "https://data.bloomington.in.gov/api/views/3a7f-6kb4/rows.json?accessType=DOWNLOAD",
+    "format": "json",
+    "ingestedAt": "2026-03-25T01:13:25.522Z",
+    "snapshotHash": "db4a97e61d8a0e47b8b9fe29bbb8d248f31fc07184278291ee65726416570f0c",
+    "recordCount": 0,
+    "canonicalization": "sorted keys + normalized whitespace + UTC timestamps"
+  },
+  "transactions": []
+}

@@ -1,0 +1,31 @@
+extends layout
+
+block content
+  .container-fluid
+    h1 Dataset Explorer
+    .well
+      form#dataset-filter.form-inline
+        .form-group
+          label(for='location') Location
+          input#location.form-control(type='text', placeholder='Downtown')
+        .form-group
+          label(for='model') Drone Model
+          input#model.form-control(type='text', placeholder='DJI')
+        .form-group
+          label(for='startDate') Start Date
+          input#startDate.form-control(type='date')
+        .form-group
+          label(for='endDate') End Date
+          input#endDate.form-control(type='date')
+        button.btn.btn-primary(type='submit') Search
+    .well
+      table.table.table-striped.table-condensed
+        thead
+          tr
+            th Flight ID
+            th Timestamp
+            th Department
+            th Drone
+            th Location
+            th Tx Hash
+        tbody#dataset-results
